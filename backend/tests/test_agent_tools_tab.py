@@ -29,6 +29,7 @@ ASSISTANT_TOOLS = [
     "roadmapsh_list",
     "roadmapsh_outline",
     "roadmapsh_topic",
+    "read_news",
 ]
 WRITER_TOOLS = ASSISTANT_TOOLS[:7]
 TUTOR_TOOLS = ["search_notes", "read_note", "list_roadmap", "read_lesson"]

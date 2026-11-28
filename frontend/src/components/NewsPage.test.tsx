@@ -183,7 +183,7 @@ describe('news page', () => {
 
     await user.click(within(card).getByRole('button', { name: 'Ask the agent' }))
     await waitFor(() =>
-      expect(input).toHaveValue(`Explain this news for me: Synthetic agent story (${item.url})`),
+      expect(input).toHaveValue(`Explain this news for me: Synthetic agent story (${item.url}) [news id: ${item.id}]`),
     )
     expect(input).toHaveFocus()
     expect(state.calls.some((c) => c.url === '/api/agent/chat')).toBe(false)

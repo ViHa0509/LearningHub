@@ -101,3 +101,10 @@ One entry per cycle, appended by `/ai-sdlc-kit:orchestrate` (or by the main sess
 - Agents: spec, design, archive of unsorted-categories, test_search clock-flake fix -> main session; 1.1, 1.2 -> implementer; 2.1 -> qc-e2e; 2.2 -> qc-ui; 2.3 -> verifier
 - Verdicts: qc-e2e 92 passed (no product bug); qc-ui pass (minors in evidence.md); verifier pass after the unrelated flaky test was pinned
 - Needs human: none
+
+## 2026-11-29 news-reader
+- Result: done (4/4)
+- Tasks: 1.1, 2.1, 3.1, 3.2
+- Agents: 1.1-3.1 -> earlier session; 3.2 -> verifier; stale tool-set assertion in test_agent_chat.py -> main session
+- Verdicts: verifier fail on one stale assertion, fixed; e2e 448 passed; backend pytest green on rerun (one unrelated flake in test_admin_users ordering, passed alone)
+- Needs human: none (test_admin_users ordering flake worth pinning later)

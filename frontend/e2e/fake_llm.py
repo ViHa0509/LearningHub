@@ -542,6 +542,31 @@ def _kh(payload: dict) -> tuple[dict | None, str | None]:
 ROADMAP_RE = re.compile(r"\[\[roadmap:([^\]]+)\]\]")
 
 
+NEWS_RE = re.compile(r"\[news id: ([0-9a-fA-F-]{36})\]")
+
+
+def _news(payload: dict) -> tuple[dict | None, str | None]:
+    """"[news id: <id>]" in the last user message (the News page's Ask the agent text, news-reader
+    e2e): read_news(<id>), then "NEWS ok <title>" or "NEWS error <message>" from its result."""
+    names = {(t.get("function") or {}).get("name") for t in payload.get("tools") or []}
+    messages = payload.get("messages") or []
+    last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+    found = NEWS_RE.search(_text(messages[last_user].get("content"))) if last_user >= 0 else None
+    if not found or "read_news" not in names:
+        return None, None
+    results = [_text(m.get("content")) for m in messages[last_user + 1 :] if m.get("role") == "tool"]
+    if not results:
+        args = json.dumps({"news_id": found.group(1)})
+        return {"id": "call_read_news", "type": "function", "function": {"name": "read_news", "arguments": args}}, None
+    try:
+        data = json.loads(results[0])
+    except ValueError:
+        return None, "NEWS error unreadable result"
+    if "error" in data:
+        return None, f"NEWS error {data['error']}"
+    return None, f"NEWS ok {data['title']}"
+
+
 def _roadmapsh(payload: dict) -> tuple[dict | None, str | None]:
     """[[roadmap:<slug>]] in the last user message (roadmap-explorer e2e): roadmapsh_list, then
     roadmapsh_outline(<slug>), then roadmapsh_topic for the first node id of the outline, then
@@ -769,6 +794,7 @@ async def chat_completions(payload: dict) -> JSONResponse:
     cut_call, cut_text, cut = _cut(payload)
     kh_call, kh_text = _kh(payload)
     rsh_call, rsh_text = _roadmapsh(payload)
+    news_call, news_text = _news(payload)
     lesson_call, lesson_text = _write_lesson(payload)
     ui_call, ui_text = _a2ui(payload)
     slow_call, slow_text = await _slow(payload)
@@ -789,6 +815,12 @@ async def chat_completions(payload: dict) -> JSONResponse:
         finish = "tool_calls"
     elif lesson_text is not None:
         message = {"role": "assistant", "content": lesson_text}
+        finish = "stop"
+    elif news_call is not None:
+        message = {"role": "assistant", "content": None, "tool_calls": [news_call]}
+        finish = "tool_calls"
+    elif news_text is not None:
+        message = {"role": "assistant", "content": news_text}
         finish = "stop"
     elif rsh_call is not None:
         message = {"role": "assistant", "content": None, "tool_calls": [rsh_call]}

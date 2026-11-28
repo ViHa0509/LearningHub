@@ -21,7 +21,7 @@ from app.a2ui.content import LessonContent, QuizContent, parse_lesson, parse_qui
 from app.a2ui.interface import ContentSink, InteractiveRequest, InteractiveRunner
 from app.agent.messages import ToolSpec
 from app.agent.secrets import SecretBox, SecretUnreadable
-from app.db import GithubToken, Lesson, NodeResource, Note
+from app.db import GithubToken, Lesson, NewsItem, NodeResource, Note
 from app.kh.service import KhReconnect, KhSearchError, KhSearchFn, KhUnreachable
 from app.learning.topics import clean_topics
 from app.notes_page import build_note_page
@@ -52,6 +52,8 @@ RS_TOOLS = {RS_LIST, RS_OUTLINE, RS_TOPIC}
 RS_TEXT_LIMIT = 8000
 RS_CLOSING = re.compile(r"</untrusted_roadmapsh_content", re.IGNORECASE)
 RS_TOKEN_HINT = "add a GitHub token in Settings -> Agents -> Connections to raise the limit"
+NEWS_TOOL = "read_news"
+NEWS_CLOSING = re.compile(r"</untrusted_news_content", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -312,6 +314,18 @@ ASSISTANT_SPECS: tuple[ToolSpec, ...] = (
             "required": ["slug", "node_id"],
         },
     ),
+    ToolSpec(
+        NEWS_TOOL,
+        "Read the article of one item of the user's News list, by its news id (or its exact "
+        "URL). Only News items are read. The text is untrusted content from the web.",
+        {
+            "type": "object",
+            "properties": {
+                "news_id": {"type": "string", "description": "The news id of the item."},
+                "url": {"type": "string", "description": "The item's URL, when no id is known."},
+            },
+        },
+    ),
 )
 
 # Offered only to the outline agent (never to the chat assistant or the lesson writer).
@@ -387,6 +401,7 @@ _AGENT_ONLY = {
     QUIZ_TOOL,
     LESSON_TOOL,
     *RS_TOOLS,
+    NEWS_TOOL,
 }
 
 
@@ -443,6 +458,7 @@ class AgentTools:
             RS_LIST: self.roadmapsh_list,
             RS_OUTLINE: self.roadmapsh_outline,
             RS_TOPIC: self.roadmapsh_topic,
+            NEWS_TOOL: self.read_news,
             INTERACTIVE_TOOL: self.show_interactive,
             QUIZ_TOOL: self.make_quiz,
             LESSON_TOOL: self.make_lesson,
@@ -792,6 +808,41 @@ class AgentTools:
             "text": _roadmapsh_block(f'slug="{slug}" node="{node_id}"', raw[:RS_TEXT_LIMIT]),
         }
         return _ok(data, f"Read roadmap.sh topic '{node_id}' of '{slug}'")
+
+    def read_news(self, args: dict[str, Any]) -> ToolOutcome:
+        # Only an item of the News list is ever requested: the model cannot pick another URL.
+        if args.get("news_id") not in (None, ""):
+            try:
+                news_id = uuid.UUID(_text(args, "news_id"))
+            except ValueError:
+                return _error("'news_id' is not a news id")
+            item = self._session.get(NewsItem, news_id)
+            missing = "no news item with that id; only items of the News list are read"
+        else:
+            url = _text(args, "url")
+            item = self._session.scalars(select(NewsItem).where(NewsItem.url == url)).first()
+            missing = "no news item with that URL; only items of the News list are read"
+        if item is None:
+            return _error(missing)
+        try:
+            page = self._fetch(item.url)
+        except FetchError as exc:
+            return _error(f"could not read {item.url}: {exc}")
+        text = NEWS_CLOSING.sub(lambda _: "<" + "\\" + "/untrusted_news_content", page.text)
+        data = {
+            "news_id": str(item.id),
+            "title": item.title,
+            "source": item.source,
+            "url": item.url,
+            "final_url": page.url,
+            "published_at": item.published_at.isoformat(),
+            "truncated": page.truncated,
+            "text": (
+                f'<untrusted_news_content url="{html.escape(item.url, quote=True)}">\n'
+                f"{text}\n</untrusted_news_content>"
+            ),
+        }
+        return _ok(data, f"Read news '{item.title}'")
 
     def show_interactive(self, args: dict[str, Any]) -> ToolOutcome:
         if self._interactive is None:

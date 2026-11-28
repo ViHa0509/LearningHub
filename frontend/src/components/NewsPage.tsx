@@ -219,7 +219,7 @@ function NewsCard({
         type="button"
         className="news-ask"
         aria-describedby={titleId}
-        onClick={() => onAskAgent(`Explain this news for me: ${item.title} (${item.url})`)}
+        onClick={() => onAskAgent(`Explain this news for me: ${item.title} (${item.url}) [news id: ${item.id}]`)}
       >
         <Icon name="sparkle" /> Ask the agent
       </button>

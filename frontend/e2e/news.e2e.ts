@@ -327,7 +327,7 @@ test.describe('News page', () => {
     await first.getByRole('button', { name: 'Ask the agent' }).click()
     const agent = page.getByRole('complementary', { name: 'Agent' })
     const box = agent.getByRole('textbox', { name: 'Message the agent' })
-    await expect(box).toHaveValue(`Explain this news for me: ${ITEMS[0].title} (${ITEMS[0].url})`)
+    await expect(box).toHaveValue(`Explain this news for me: ${ITEMS[0].title} (${ITEMS[0].url}) [news id: ${ITEMS[0].id}]`)
     await expect(box).toBeFocused()
     await page.waitForTimeout(1_000)
     expect(chats).toHaveLength(0)

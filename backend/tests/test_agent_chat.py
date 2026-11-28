@@ -112,6 +112,7 @@ def test_read_note_wraps_text_as_untrusted(client: TestClient, tools: AgentTools
         "list_node_resources",
         "fetch_reference",
         "save_learned_note",
+        "read_news",
     }
 
 

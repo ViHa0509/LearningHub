@@ -529,6 +529,7 @@ def test_mcp_handshake_and_tool_list(mcp: McpClient) -> None:
         "roadmapsh_list",
         "roadmapsh_outline",
         "roadmapsh_topic",
+        "read_news",
     ]
     assert all(t["inputSchema"]["type"] == "object" and t["description"] for t in tools)
 
