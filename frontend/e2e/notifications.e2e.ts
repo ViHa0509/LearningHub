@@ -131,6 +131,20 @@ function backdate(email: string) {
   execFileSync(venvBin('python'), ['-c', code], { env: { ...process.env, ...E2E_ENV, QC_EMAIL: email }, stdio: 'pipe' })
 }
 
+/**
+ * Test-only database access: remove every notice of a user, so a test that pages through the list
+ * does not depend on how many notices earlier tests left (each member signup notifies the admin).
+ */
+function clearNotices(userId: string) {
+  const code = [
+    'import os, sqlalchemy as sa',
+    "e = sa.create_engine(os.environ['LH_DATABASE_URL'])",
+    'with e.begin() as c:',
+    "    c.execute(sa.text('DELETE FROM notifications WHERE user_id = :u'), {'u': os.environ['QC_USER']})",
+  ].join(String.fromCharCode(10))
+  execFileSync(venvBin('python'), ['-c', code], { env: { ...process.env, ...E2E_ENV, QC_USER: userId }, stdio: 'pipe' })
+}
+
 test.beforeEach(async ({ request }) => {
   await readAll(request)
 })
@@ -222,6 +236,7 @@ test('Bell and list > Mark all read and Load more: 21 unread notices show 20 fir
   request,
   playwright,
 }) => {
+  clearNotices(((await (await request.get(`${API}/api/auth/me`)).json()) as { id: string }).id)
   const visitor = await playwright.request.newContext({ baseURL: APP, storageState: SIGNED_OUT })
   try {
     for (let i = 0; i < 21; i++) {
