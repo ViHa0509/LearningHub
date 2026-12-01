@@ -38,6 +38,8 @@ class Turn:
     raw: tuple[dict[str, Any], ...] = ()
     # The answer stopped because the output limit (max_tokens) was reached.
     truncated: bool = False
+    # Token counts when the provider reports them (input, output, ...); {} when it does not.
+    usage: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

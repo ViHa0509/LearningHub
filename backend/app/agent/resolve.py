@@ -26,6 +26,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.agent import tracing
 from app.agent.llm.errors import ProviderError
 from app.agent.llm.factory import ChatModel, ChatModelFactory, ProviderSettings, runs_own_loop
 from app.agent.llm.logs import LOG, event
@@ -358,6 +359,8 @@ class AgentModel:
         self.web_search = False
         # Called with (row, category, fallback_follows) when a provider of the user failed.
         self.on_problem: Callable[[AIProvider, str, bool], None] | None = None
+        # The trace user (set by resolve_chain).
+        self.user_id: uuid.UUID | None = None
 
     def _problem(self, row: AIProvider, exc: ProviderError, fallback: bool) -> None:
         """Tell the user's provider problem: a key, quota or rate limit error, or a fallback
@@ -404,19 +407,32 @@ class AgentModel:
     def _call(self, candidate: Candidate, action: Callable[[ChatModel], T]) -> T:
         row = candidate.row
         started = time.monotonic()
-        try:
-            value = action(self._build(candidate))
-        except ProviderError as exc:
-            event(
-                "llm.call_failed",
-                agent_id=self.agent_id,
-                provider_id=row.id,
-                provider_type=row.provider_type,
-                model=row.model_name,
-                duration_ms=int((time.monotonic() - started) * 1000),
-                category=exc.category,
-            )
-            raise
+        with tracing.observe(
+            "llm-call",
+            "generation",
+            user_id=self.user_id,
+            model=row.model_name,
+            agent_id=self.agent_id,
+            provider_id=row.id,
+            provider_type=row.provider_type,
+            fallback=candidate is not self.primary,
+        ) as span:
+            try:
+                value = action(self._build(candidate))
+            except ProviderError as exc:
+                span.update(error=exc.category)
+                event(
+                    "llm.call_failed",
+                    agent_id=self.agent_id,
+                    provider_id=row.id,
+                    provider_type=row.provider_type,
+                    model=row.model_name,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    category=exc.category,
+                )
+                raise
+            usage = getattr(value, "usage", None)
+            span.update(usage=usage if isinstance(usage, dict) else None)
         event(
             "llm.call",
             agent_id=self.agent_id,
@@ -509,16 +525,34 @@ class AgentModel:
                 raise ProviderError("this provider cannot run the agent loop", "invalid_config")
             return model.run(system, conversation, tools, max_steps, web_search=web_search)
 
-        # At most one hand-over: the switch to the fallback happens once per request.
-        for _ in range(2):
-            try:
-                if self._current_runs_own_loop():
-                    return merged(done, self._with_fallback(own_run, own_loop=True))
-                return tool_loop(
-                    self, system, conversation, tools, max_steps, done, progress=progress
+        with tracing.observe(
+            "agent-run",
+            "agent",
+            user_id=self.user_id,
+            agent_id=self.agent_id,
+            max_steps=max_steps,
+        ) as span:
+            # At most one hand-over: the switch to the fallback happens once per request.
+            for _ in range(2):
+                try:
+                    if self._current_runs_own_loop():
+                        result = merged(done, self._with_fallback(own_run, own_loop=True))
+                    else:
+                        result = tool_loop(
+                            self, system, conversation, tools, max_steps, done, progress=progress
+                        )
+                except HandOver:
+                    continue
+                except ProviderError as exc:
+                    span.update(error=exc.category)
+                    raise
+                span.update(
+                    steps=len(result.steps),
+                    stopped=result.stopped,
+                    changed_lessons=len(result.changed_lessons),
+                    changed_notes=len(result.changed_notes),
                 )
-            except HandOver:
-                continue
+                return result
         raise AssertionError("unreachable: the fallback is chosen only once")
 
     def list_models(self) -> list[str]:
@@ -584,6 +618,7 @@ def resolve_chain(
         model = AgentModel(agent_id, row, None, box, factory)
         model.web_search = web_search_enabled(session, user_id, agent_id)
         model.on_problem = problem_reporter(session, user_id)
+        model.user_id = user_id
         return model
     chosen, _reason = effective(session, user_id, agent_id)
     if chosen is None:
@@ -594,6 +629,7 @@ def resolve_chain(
         model.shared = True
         model.web_search = setup.web_search
         model.on_problem = problem_reporter(session, user_id)
+        model.user_id = user_id
         return model
     fallback = own_or_inherited(session, user_id, agent_id)[0].get("fallback")
     if fallback is not None and (
@@ -603,4 +639,5 @@ def resolve_chain(
     model = AgentModel(agent_id, chosen, fallback, box, factory)
     model.web_search = web_search_enabled(session, user_id, agent_id)
     model.on_problem = problem_reporter(session, user_id)
+    model.user_id = user_id
     return model

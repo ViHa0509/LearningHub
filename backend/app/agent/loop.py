@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from app.agent import tracing
 from app.agent.llm.factory import ChatModel, runs_own_loop
 from app.agent.messages import Message
 from app.agent.results import AgentResult, Step, stopped_reply
@@ -324,7 +325,10 @@ def tool_loop(
                 continue
             if tools.should_stop():
                 return _stopped_by_user(result)
-            outcome = tools.run(call.name, call.input)
+            with tracing.observe(call.name, "tool", tool=call.name) as span:
+                outcome = tools.run(call.name, call.input)
+                if _error_text(outcome.result) is not None:
+                    span.update(error="tool error")
             step(result, Step(tool=call.name, input=call.input, summary=outcome.summary), progress)
             if outcome.changed_lesson and outcome.changed_lesson not in result.changed_lessons:
                 result.changed_lessons.append(outcome.changed_lesson)

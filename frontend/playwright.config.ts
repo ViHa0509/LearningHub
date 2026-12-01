@@ -23,6 +23,9 @@ export const E2E_ENV = {
   LH_AGENT_RATE_PER_MINUTE: '1000',
   // Every test logs in from the same address; rate-limit.e2e.ts checks this configured limit.
   LH_AUTH_RATE_PER_MINUTE: String(AUTH_RATE_PER_MINUTE),
+  // No traces to Langfuse from the suite, whatever the shell has set.
+  LANGFUSE_PUBLIC_KEY: '',
+  LANGFUSE_SECRET_KEY: '',
   LH_OLLAMA_URL: '',
   // The Claude Code provider runs this fake `claude` (a .py path runs with the backend's Python).
   LH_CLAUDE_BIN: join(import.meta.dirname, 'e2e', 'fake_claude.py'),

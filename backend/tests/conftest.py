@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -18,6 +19,10 @@ from app.db import User, UserSession
 from app.main import create_app
 from tests.agent_fakes import NoNetworkFactory, fake_resolver, offline
 from tests.auth_fakes import AuthKit, auth_kit
+
+# A real key in the shell or .env must never make a test send traces.
+for _name in [n for n in os.environ if n.startswith("LANGFUSE_")]:
+    del os.environ[_name]
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures"

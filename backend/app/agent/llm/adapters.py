@@ -99,6 +99,16 @@ def _block_dict(block: Any) -> dict[str, Any]:
     return result
 
 
+def _counts(usage: Any, names: dict[str, str]) -> dict[str, int]:
+    """The integer token counts of a provider's usage object, under neutral names."""
+    out: dict[str, int] = {}
+    for source, name in names.items():
+        value = getattr(usage, source, None)
+        if isinstance(value, int) and not isinstance(value, bool):
+            out[name] = value
+    return out
+
+
 def from_anthropic(response: Any) -> Turn:
     texts: list[str] = []
     calls: list[ToolCall] = []
@@ -133,6 +143,15 @@ def from_anthropic(response: Any) -> Turn:
         sources=tuple(sources),
         raw=raw,
         truncated=getattr(response, "stop_reason", None) == "max_tokens",
+        usage=_counts(
+            getattr(response, "usage", None),
+            {
+                "input_tokens": "input",
+                "output_tokens": "output",
+                "cache_read_input_tokens": "cache_read_input_tokens",
+                "cache_creation_input_tokens": "cache_creation_input_tokens",
+            },
+        ),
     )
 
 
@@ -198,7 +217,15 @@ def from_openai(response: Any) -> Turn:
             arguments = {"_unparsed_arguments": call.function.arguments}
         calls.append(ToolCall(id=call.id, name=call.function.name, input=arguments))
     truncated = getattr(response.choices[0], "finish_reason", None) == "length"
-    return Turn(text=(message.content or "").strip(), tool_calls=tuple(calls), truncated=truncated)
+    return Turn(
+        text=(message.content or "").strip(),
+        tool_calls=tuple(calls),
+        truncated=truncated,
+        usage=_counts(
+            getattr(response, "usage", None),
+            {"prompt_tokens": "input", "completion_tokens": "output"},
+        ),
+    )
 
 
 OPENAI_PLAIN = ("temperature", "top_p", "max_tokens", "frequency_penalty", "presence_penalty")
@@ -313,6 +340,7 @@ class AnthropicChat(_Adapter):
         turn = from_anthropic(response)
         # A long search turn can pause; it goes on from the paused content, a few times at most.
         searches, sources = list(turn.searches), list(turn.sources)
+        usage = dict(turn.usage)
         for _ in range(MAX_PAUSED_TURNS):
             if getattr(response, "stop_reason", None) != "pause_turn":
                 break
@@ -325,6 +353,8 @@ class AnthropicChat(_Adapter):
             turn = from_anthropic(response)
             searches += [q for q in turn.searches if q not in searches]
             sources += [s for s in turn.sources if s not in sources]
+            for key, count in turn.usage.items():
+                usage[key] = usage.get(key, 0) + count
         return Turn(
             text=turn.text,
             tool_calls=turn.tool_calls,
@@ -332,6 +362,7 @@ class AnthropicChat(_Adapter):
             sources=tuple(sources),
             raw=turn.raw,
             truncated=turn.truncated,
+            usage=usage,
         )
 
 
