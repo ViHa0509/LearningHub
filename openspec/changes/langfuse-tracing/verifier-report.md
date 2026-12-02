@@ -19,3 +19,8 @@ Deviations accepted: class is AgentModel; the generation observation is in Agent
 ## e2e re-run (main session, alone on the machine)
 `cd frontend && npm run e2e` -> exit 0, 448 passed, 37 skipped (24.7m); same count as before the change (no UI change).
 Final verdict: every check passes.
+
+## Task 3.1 (serverless delivery), 2026-12-02
+- backend pytest (full, after Postgres restart) -> exit 0, no failures; tests/test_tracing.py 12 passed
+- ruff check + format --check -> exit 0; mypy app -> exit 0
+- e2e: run by the push gate (no UI change)

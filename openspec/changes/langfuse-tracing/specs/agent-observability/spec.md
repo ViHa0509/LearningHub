@@ -30,3 +30,11 @@ A failure of the tracing client SHALL be logged without message text and MUST NO
 - **GIVEN** the tracing client raises
 - **WHEN** the user sends a message
 - **THEN** the answer is the same as without tracing
+
+### Requirement: Traces are delivered from a serverless host
+On a serverless host (Vercel) the backend SHALL send each trace before the request ends, because the function may be frozen afterwards.
+
+#### Scenario: Agent run on Vercel
+- **GIVEN** Langfuse keys are set and the backend runs on Vercel
+- **WHEN** an agent run ends
+- **THEN** the traces are flushed to Langfuse before the answer is returned

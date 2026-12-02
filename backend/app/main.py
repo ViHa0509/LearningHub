@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.agent import tracing
 from app.agent.env_import import import_env_providers
 from app.agent.llm.claude_code import ClaudeCodeSetup
 from app.agent.llm.factory import LLMFactory
@@ -135,6 +136,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         import_env(app)
         yield
+        if traced is not None:
+            tracing.shutdown()
+
+    # Built here, not in lifespan: a serverless function may never run the startup event.
+    traced = tracing.from_env()
+    if traced is not None:
+        tracing.configure(traced)
 
     app = FastAPI(title="Learning Hub API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings

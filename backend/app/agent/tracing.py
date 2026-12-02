@@ -10,6 +10,7 @@ import logging
 import os
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from langfuse import Langfuse, propagate_attributes
@@ -33,6 +34,7 @@ ALLOWED = frozenset(
 )
 
 _client: Any = None
+_depth: ContextVar[int] = ContextVar("tracing_depth", default=0)  # open observations of ours
 
 
 def _allowed(meta: dict[str, Any]) -> dict[str, Any]:
@@ -119,6 +121,8 @@ def observe(
         return
     stack = ExitStack()
     observation = None
+    outer = _depth.get()
+    _depth.set(outer + 1)
     try:
         if user_id is not None:
             stack.enter_context(propagate_attributes(user_id=str(user_id)))
@@ -137,3 +141,10 @@ def observe(
             stack.close()
         except Exception:
             event("tracing.error", logging.WARNING, category="end")
+        _depth.set(outer)
+        if outer == 0 and os.environ.get("VERCEL"):
+            # A serverless function is frozen after the response: send the trace before that.
+            try:
+                client.flush()
+            except Exception:
+                event("tracing.error", logging.WARNING, category="flush")

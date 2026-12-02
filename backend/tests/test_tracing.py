@@ -107,6 +107,71 @@ def test_standalone_complete_is_its_own_trace(client: TestClient, spans: Exporte
     assert QUESTION not in str(dict(done[0].attributes))
 
 
+def count_flushes(monkeypatch: pytest.MonkeyPatch, raises: bool = False) -> list[int]:
+    flushes: list[int] = []
+
+    def flush() -> None:
+        flushes.append(1)
+        if raises:
+            raise RuntimeError("flush failed")
+
+    monkeypatch.setattr(tracing._client, "flush", flush)
+    return flushes
+
+
+def test_vercel_flushes_once_after_an_agent_run(
+    client: TestClient, spans: Exporter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VERCEL", "1")
+    flushes = count_flushes(monkeypatch)
+    import_note(client, "Walrus", NOTE_TEXT)
+    use(
+        client,
+        Turn(text="", tool_calls=(call("search_notes", query="walrus"),), usage=USAGE),
+        Turn(text=ANSWER, usage=USAGE),
+    )
+    assert chat(client, QUESTION).json()["reply"] == ANSWER
+    assert len(flushes) == 1
+
+
+def test_vercel_flushes_once_after_a_standalone_complete(
+    client: TestClient, spans: Exporter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VERCEL", "1")
+    flushes = count_flushes(monkeypatch)
+    use(client, Turn(text="x", usage=USAGE))
+    with client.app.state.session_factory() as session:  # type: ignore[attr-defined]
+        chain = resolve_chain(
+            session,
+            user_id_of(client.app),
+            client.app.state.box,  # type: ignore[attr-defined]
+            client.app.state.llm_factory,  # type: ignore[attr-defined]
+            "assistant",
+        )
+        chain.complete("sys", [Message(role="user", text=QUESTION)], [])
+    assert len(flushes) == 1
+
+
+def test_no_flush_without_vercel(
+    client: TestClient, spans: Exporter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("VERCEL", raising=False)
+    flushes = count_flushes(monkeypatch)
+    use(client, Turn(text=ANSWER, usage=USAGE))
+    assert chat(client, QUESTION).json()["reply"] == ANSWER
+    assert flushes == []
+
+
+def test_a_failing_flush_does_not_change_the_answer(
+    client: TestClient, spans: Exporter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VERCEL", "1")
+    flushes = count_flushes(monkeypatch, raises=True)
+    use(client, Turn(text=ANSWER, usage=USAGE))
+    assert chat(client, QUESTION).json()["reply"] == ANSWER
+    assert len(flushes) == 1
+
+
 def test_a_failing_client_does_not_change_the_answer(client: TestClient) -> None:
     class Broken:
         def start_as_current_observation(self, **_: Any) -> Any:
