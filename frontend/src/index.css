@@ -1054,8 +1054,6 @@ a.auth-provider:hover { border-color: var(--accent); color: var(--accent); }
 }
 .account-popover [role='menuitem']:hover { background: var(--surface-2); }
 .account-popover .account-verify[role='menuitem'] { color: var(--warn); }
-/* Phone only: the top bar drops its A2UI Lab link under 640 px (display:none keeps it out of the accessibility tree). */
-@media (min-width: 640px) { .account-popover .account-lab[role='menuitem'] { display: none; } }
 .bell { position: relative; }
 .bell-button { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; border-radius: 999px; }
 .bell-badge {
@@ -1141,8 +1139,6 @@ a.auth-provider:hover { border-color: var(--accent); color: var(--accent); }
   }
   .top-bar .top-actions { gap: 4px; }
   .top-bar .top-actions a { justify-content: center; min-width: 40px; min-height: 40px; padding: 0; }
-  /* The bell needs the room: the developer-only A2UI Lab link leaves the phone bar (still reachable by address). */
-  .top-bar .top-actions a[href='#/a2ui-lab'] { display: none; }
   .top-bar .top-icon-button {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
     min-width: 40px; min-height: 40px; padding: 0;

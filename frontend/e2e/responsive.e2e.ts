@@ -568,15 +568,16 @@ test.describe('phone only', () => {
     }
   })
 
-  test('Phone top bar: A2UI Lab moves from the top bar into the avatar menu and opens the lab', async ({ page }) => {
+  test('Phone top bar: no A2UI Lab link in the top bar or the avatar menu, and no sideways scroll', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible()
     await expect(page.getByRole('banner').getByRole('link', { name: 'A2UI Lab' })).toHaveCount(0)
     expect((await overflow(page)).html).toBeLessThanOrEqual(0)
     await page.getByRole('button', { name: /^Account menu/ }).tap()
-    await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'A2UI Lab' }).tap()
-    await expect(page).toHaveURL(/#\/a2ui-lab$/)
-    await expect(page.getByRole('heading', { name: 'A2UI Lab' })).toBeVisible({ timeout: 15_000 })
+    const menu = page.getByRole('menu', { name: 'Account' })
+    await expect(menu).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'A2UI Lab' })).toHaveCount(0)
+    expect((await overflow(page)).html).toBeLessThanOrEqual(0)
   })
 
   test('Compact top bar: at 360 px every control is inside the viewport on one row', async ({ page }) => {
@@ -655,39 +656,6 @@ test.describe('phone only', () => {
     await page.mouse.up()
     const after = await box(first)
     expect(before.y - after.y, `first node moved up by ${before.y - after.y}px after a 250px drag`).toBeGreaterThan(100)
-  })
-
-  test('Lab on small screens: the A2UI Lab shows Editor, Preview and Inspector tabs, one pane at a time, no sideways scroll', async ({ page }) => {
-    await page.goto('/#/a2ui-lab')
-    await expect(page.getByRole('heading', { name: 'A2UI Lab' })).toBeVisible({ timeout: 15_000 })
-    const tabs = page.getByRole('tablist', { name: 'Lab panes' })
-    await expect(tabs.getByRole('tab')).toHaveText(['Editor', 'Preview', 'Inspector'])
-    const panes = ['Editor', 'Preview', 'Inspector']
-    const visiblePanes = async () => {
-      const out: string[] = []
-      for (const name of panes) if (await page.getByRole('tabpanel', { name, exact: true }).isVisible()) out.push(name)
-      return out
-    }
-    await expect.poll(visiblePanes).toEqual(['Editor'])
-    expect((await overflow(page)).html).toBeLessThanOrEqual(0)
-
-    await page.getByLabel('Sample').selectOption({ label: 'Form with two-way binding' })
-    await page.getByRole('button', { name: 'Next step' }).tap()
-    // Send switches to the Preview pane.
-    await expect.poll(visiblePanes).toEqual(['Preview'])
-    await expect(page.getByRole('tabpanel', { name: 'Preview' }).getByRole('textbox')).toBeVisible()
-    expect((await overflow(page)).html).toBeLessThanOrEqual(0)
-    await shotBoth(page, 'a2ui-lab-preview')
-
-    await tabs.getByRole('tab', { name: 'Inspector' }).tap()
-    await expect.poll(visiblePanes).toEqual(['Inspector'])
-    expect((await overflow(page)).html).toBeLessThanOrEqual(0)
-    await shotBoth(page, 'a2ui-lab-inspector')
-
-    await tabs.getByRole('tab', { name: 'Editor' }).tap()
-    await expect.poll(visiblePanes).toEqual(['Editor'])
-    expect((await overflow(page)).html).toBeLessThanOrEqual(0)
-    await shotBoth(page, 'a2ui-lab')
   })
 
   test('Quiz in the chat on a phone: the Agent drawer shows the quiz without sideways scroll and answers grade', async ({ page, request }) => {

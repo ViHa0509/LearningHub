@@ -1,8 +1,8 @@
 /*
- * A2UI theme bridge (design 8), shared by the A2UI Lab and the chat surfaces (a2ui-chat-agent, design 9). The A2UI basic catalog reads --a2ui-* variables; here they
+ * A2UI theme bridge (design 8), used by the chat surfaces (a2ui-chat-agent, design 9). The A2UI basic catalog reads --a2ui-* variables; here they
  * point at the app tokens from index.css, so the app's dark-mode token switch themes surfaces
  * with no JavaScript. Variable names come from @a2ui/web_core (basic_catalog/styles/default.js).
- * A root element carries the `a2ui-theme` class; the Lab page layout is in a2ui-lab.css.
+ * A root element carries the `a2ui-theme` class;
  */
 .a2ui-theme {
   --a2ui-color-background: var(--surface);
