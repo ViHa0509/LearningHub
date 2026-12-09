@@ -74,6 +74,18 @@ class Lesson(Base):
     )
 
 
+class NodeReview(Base):
+    """Spaced-review state of one roadmap node for one user."""
+
+    __tablename__ = "node_reviews"
+
+    user_id: Mapped[uuid.UUID] = user_fk(primary_key=True)
+    node_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class AIProvider(Base):
     """A named provider configuration; the key is stored encrypted (SecretBox)."""
 

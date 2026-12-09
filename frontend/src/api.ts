@@ -348,6 +348,42 @@ export interface NewsSource {
   last_fetched_at: string | null
 }
 
+export interface JournalItem {
+  kind: 'note' | 'lesson' | 'exam' | 'review'
+  title: string
+  href: string
+  at: string
+}
+
+export interface JournalDay {
+  date: string
+  count: number
+  items: JournalItem[]
+}
+
+export interface ReviewTopic {
+  node_id: string
+  title: string
+  domain_title: string
+  due_at: string
+  step: number
+  last_reviewed_at: string | null
+  note_count: number
+  has_lesson: boolean
+}
+
+export interface ReviewList {
+  due: ReviewTopic[]
+  upcoming: ReviewTopic[]
+}
+
+export interface Journal {
+  timezone: string
+  days: JournalDay[]
+  current_streak: number
+  longest_streak: number
+}
+
 export interface NewsList {
   items: NewsItem[]
   sources: NewsSource[]
@@ -1043,6 +1079,11 @@ export const api = {
     const search = params.toString()
     return request<NewsList>(search ? `/api/news?${search}` : '/api/news')
   },
+  journal: () => request<Journal>('/api/journal'),
+  review: () => request<ReviewList>('/api/review'),
+  reviewCount: () => request<{ due: number }>('/api/review/count'),
+  markReview: (nodeId: string, result: 'remembered' | 'forgot') =>
+    request<ReviewTopic>(`/api/review/${nodeId}`, json('POST', { result })),
   newsRefreshStatus: () => request<NewsRefreshStatus>('/api/news/refresh'),
   startNewsRefresh: () => request<NewsRefreshStatus>('/api/news/refresh', { method: 'POST' }),
   authStatus: () => request<AuthStatus>('/api/auth/status'),
@@ -1192,6 +1233,10 @@ export const queryKeys = {
   resourceSync: (domain: string) => ['resource-sync', domain] as const,
   /** Every news list (prefix of `newsList`). */
   news: ['news'] as const,
+  journal: ['journal'] as const,
+  /** Every review query (prefix of the count). */
+  review: ['review'] as const,
+  reviewCount: ['review', 'count'] as const,
   newsList: (filters: NewsFilters) => ['news', 'list', filters.source ?? '', filters.q ?? ''] as const,
   newsRefresh: ['news-refresh'] as const,
   /** Every auth query (prefix of the two below). */

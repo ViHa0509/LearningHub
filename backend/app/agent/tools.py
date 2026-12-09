@@ -28,7 +28,7 @@ from app.notes_page import build_note_page
 from app.notifications import notify
 from app.resources.fetch import Fetched, FetchError, fetch_text
 from app.resources.store import node_resources
-from app.roadmaps import RoadmapCatalog
+from app.roadmaps import Domain, Node, RoadmapCatalog
 from app.roadmapsh.service import GITHUB, BadInput, NotFound, RoadmapExplorer, SourceError
 from app.storage import FileStore, blob_key, sha256_hex
 from app.text_search import like_pattern, snippet
@@ -143,6 +143,25 @@ SPECS: tuple[ToolSpec, ...] = (
         {
             "type": "object",
             "properties": {"domain": {"type": "string", "description": "Domain id, e.g. backend."}},
+            "required": ["domain"],
+        },
+    ),
+    ToolSpec(
+        "suggest_next",
+        "Suggest what to learn next in a domain: its unlearned roadmap topics, ranked (children "
+        "of learned topics first, then main topics not started, then the rest), each with a "
+        "reason. Domains: use the ids given in the instructions.",
+        {
+            "type": "object",
+            "properties": {
+                "domain": {"type": "string", "description": "Domain id, e.g. backend."},
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "How many topics to suggest (default 5).",
+                },
+            },
             "required": ["domain"],
         },
     ),
@@ -366,7 +385,7 @@ OUTLINE_SPECS: tuple[ToolSpec, ...] = (
 
 # Offered only to the a2ui agent (the interactive tutor), one of them by the content kind.
 A2UI_AGENT = "a2ui"
-A2UI_READ_TOOLS = ("search_notes", "read_note", "read_lesson", "list_roadmap")
+A2UI_READ_TOOLS = ("search_notes", "read_note", "read_lesson", "list_roadmap", "suggest_next")
 QUIZ_TOOL = "make_quiz"
 LESSON_TOOL = "make_lesson"
 NODE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -448,6 +467,7 @@ class AgentTools:
             "search_notes": self.search_notes,
             "read_note": self.read_note,
             "list_roadmap": self.list_roadmap,
+            "suggest_next": self.suggest_next,
             "read_lesson": self.read_lesson,
             "write_lesson": self.write_lesson,
             "list_node_resources": self.list_node_resources,
@@ -567,12 +587,8 @@ class AgentTools:
         }
         return _ok(data, f"Read note '{note.title}'")
 
-    def list_roadmap(self, args: dict[str, Any]) -> ToolOutcome:
-        domain_id = _text(args, "domain")
-        domain = self._catalog.domain(domain_id)
-        if domain is None:
-            known = ", ".join(d.id for d in self._catalog.domains())
-            return _error(f"unknown domain '{domain_id}'; domains are: {known}")
+    def _progress(self, domain: Domain) -> tuple[dict[str | None, int], set[str]]:
+        """Per node of the domain: the user's live note counts, and the nodes with a lesson."""
         ids = [n.full_id for n in domain.nodes]
         counts = dict(
             self._session.execute(
@@ -592,6 +608,63 @@ class AgentTools:
                 )
             )
         )
+        return counts, with_lesson
+
+    def suggest_next(self, args: dict[str, Any]) -> ToolOutcome:
+        domain_id = _text(args, "domain")
+        limit = args.get("limit", 5)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+            raise ToolInputError("'limit' must be a whole number from 1 to 10")
+        domain = self._catalog.domain(domain_id)
+        if domain is None:
+            known = ", ".join(d.id for d in self._catalog.domains())
+            return _error(f"unknown domain '{domain_id}'; domains are: {known}")
+        counts, with_lesson = self._progress(domain)
+        learned = {n.id for n in domain.nodes if counts.get(n.full_id) or n.full_id in with_lesson}
+        titles = {n.id: n.title for n in domain.nodes}
+        # Top-level topics that hold a learned node (themselves or a child) are already started.
+        started = {n.parent or n.id for n in domain.nodes if n.id in learned}
+        ranked: list[tuple[int, Node, str]] = []
+        for n in domain.nodes:
+            if n.id in learned:
+                continue
+            if n.parent in learned:
+                ranked.append((0, n, f"Builds on {titles[n.parent]}, which you have learned"))
+            elif n.parent is None and n.id not in started:
+                ranked.append((1, n, "Next main topic of the roadmap"))
+            else:
+                ranked.append((2, n, "Not learned yet"))
+        ranked.sort(key=lambda r: r[0])  # stable: ties stay in roadmap order
+        suggestions = [
+            {
+                "node_id": n.full_id,
+                "title": n.title,
+                "parent": f"{domain.id}/{n.parent}" if n.parent else None,
+                "reason": reason,
+            }
+            for _, n, reason in ranked[:limit]
+        ]
+        summary = (
+            f"Suggested {len(suggestions)} next topics for {domain.title}"
+            if suggestions
+            else f"Every topic of {domain.title} is learned"
+        )
+        data = {
+            "domain": domain.id,
+            "title": domain.title,
+            "learned": len(learned),
+            "total": len(domain.nodes),
+            "suggestions": suggestions,
+        }
+        return _ok(data, summary)
+
+    def list_roadmap(self, args: dict[str, Any]) -> ToolOutcome:
+        domain_id = _text(args, "domain")
+        domain = self._catalog.domain(domain_id)
+        if domain is None:
+            known = ", ".join(d.id for d in self._catalog.domains())
+            return _error(f"unknown domain '{domain_id}'; domains are: {known}")
+        counts, with_lesson = self._progress(domain)
         topics = [
             {
                 "node_id": n.full_id,

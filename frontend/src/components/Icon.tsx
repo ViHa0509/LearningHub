@@ -192,6 +192,19 @@ const PATHS = {
       <path d="M7.5 14.5h7M7.5 17h5" />
     </>
   ),
+  journal: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M8 8h2M12 8h2M8 12h2M12 12h2M16 12h0M8 16h2" />
+    </>
+  ),
+  review: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+      <path d="M20 4v4h-4" />
+      <path d="M12 8v4l2.5 2" />
+    </>
+  ),
   bell: (
     <>
       <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />

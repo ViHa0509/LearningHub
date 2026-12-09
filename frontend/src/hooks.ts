@@ -7,6 +7,20 @@ export function useDomains() {
   return useQuery({ queryKey: queryKeys.domains, queryFn: api.domains })
 }
 
+export function useJournal() {
+  return useQuery({ queryKey: queryKeys.journal, queryFn: api.journal })
+}
+
+export function useReview() {
+  return useQuery({ queryKey: queryKeys.review, queryFn: api.review })
+}
+
+/** The number of topics due for review (0 until known). */
+export function useReviewCount(): number {
+  const { data } = useQuery({ queryKey: queryKeys.reviewCount, queryFn: api.reviewCount })
+  return data?.due ?? 0
+}
+
 export function useNotes() {
   return useQuery({ queryKey: queryKeys.notes, queryFn: api.notes })
 }

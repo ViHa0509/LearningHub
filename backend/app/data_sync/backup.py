@@ -30,6 +30,7 @@ from app.db import (
     LearningField,
     LearningTopic,
     Lesson,
+    NodeReview,
     Note,
     Question,
     QuestionAnswer,
@@ -55,6 +56,7 @@ OPTIONAL_FILES = {
     "learning_fields": "data/learning_fields.json",
     "question_banks": "data/question_banks.json",
     "area_agent_settings": "data/area_agent_settings.json",
+    "node_reviews": "data/node_reviews.json",
 }
 # An answer has no request limit; this bounds what a restore accepts for one message.
 MAX_MESSAGE_CHARS = 1_000_000
@@ -89,6 +91,13 @@ class LessonRow(Row):
     body: str
     source: str
     updated_at: datetime
+
+
+class ReviewRow(Row):
+    node_id: str
+    step: int = Field(ge=0, le=4)
+    due_at: datetime
+    last_reviewed_at: datetime | None = None
 
 
 class ProviderRow(Row):
@@ -407,6 +416,11 @@ def build_backup(
     lessons = list(
         session.scalars(select(Lesson).where(Lesson.user_id == user_id).order_by(Lesson.node_id))
     )
+    reviews = list(
+        session.scalars(
+            select(NodeReview).where(NodeReview.user_id == user_id).order_by(NodeReview.node_id)
+        )
+    )
     providers = list(
         session.scalars(
             select(AIProvider).where(AIProvider.user_id == user_id).order_by(AIProvider.name)
@@ -499,6 +513,8 @@ def build_backup(
             "learning_areas": sum(len(f.areas) for f in field_rows),
             "learning_topics": sum(len(a.topics) for f in field_rows for a in f.areas),
         }
+        if reviews:  # counts of users without reviews stay as they were
+            counts["node_reviews"] = len(reviews)
         if bank_rows:  # older counts stay as they were for users without banks
             counts |= {
                 "question_banks": len(bank_rows),
@@ -524,6 +540,7 @@ def build_backup(
         }
         for name, payload in dumps.items():
             archive.writestr(DATA_FILES[name], payload)
+        archive.writestr(OPTIONAL_FILES["node_reviews"], _dump(reviews, ReviewRow))
         archive.writestr(
             OPTIONAL_FILES["area_agent_settings"], _dump(area_settings, AreaAgentSettingRow)
         )

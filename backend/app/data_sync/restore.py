@@ -39,6 +39,7 @@ from app.data_sync.backup import (
     Manifest,
     NoteRow,
     ProviderRow,
+    ReviewRow,
     build_backup,
     known_migrations,
 )
@@ -54,6 +55,7 @@ from app.db import (
     LearningField,
     LearningTopic,
     Lesson,
+    NodeReview,
     Note,
     Question,
     QuestionAnswer,
@@ -97,6 +99,8 @@ class Parsed:
     fields: list[FieldRow] | None = None
     # None when the archive has no banks entry: the user's banks are then left as they are.
     banks: list[BankRow] | None = None
+    # Empty when the archive has no reviews entry (older backups): the rows are removed.
+    reviews: list[ReviewRow] = dc_field(default_factory=list)
 
 
 def _check_name(name: str) -> None:
@@ -279,6 +283,11 @@ def validate(path: Path) -> Parsed:
             if OPTIONAL_FILES["area_agent_settings"] in names
             else []
         )
+        reviews = (
+            _rows(archive, OPTIONAL_FILES["node_reviews"], ReviewRow, budget)
+            if OPTIONAL_FILES["node_reviews"] in names
+            else []
+        )
         chats = (
             _rows(archive, OPTIONAL_FILES["chat_sessions"], ChatSessionRow, budget)
             if OPTIONAL_FILES["chat_sessions"] in names
@@ -313,6 +322,8 @@ def validate(path: Path) -> Parsed:
         raise RestoreRefused("an agent uses a provider that is not in the archive")
     if any(p.provider_type not in PROVIDER_TYPES for p in providers):
         raise RestoreRefused("the archive has an unknown provider type")
+    if len({r.node_id for r in reviews}) != len(reviews):
+        raise RestoreRefused("data/node_reviews.json is not valid backup data")
     if fields is not None:
         _check_fields(fields)
     if banks is not None:
@@ -329,6 +340,7 @@ def validate(path: Path) -> Parsed:
         chats,
         fields,
         banks,
+        reviews,
     )
 
 
@@ -499,7 +511,15 @@ def restore_archive(
         )
         provider_ids = {p.id: uuid4() for p in parsed.providers}
         try:
-            for table in (AgentProvider, AgentSetting, AreaAgentSetting, Lesson, Note, AIProvider):
+            for table in (
+                AgentProvider,
+                AgentSetting,
+                AreaAgentSetting,
+                Lesson,
+                NodeReview,
+                Note,
+                AIProvider,
+            ):
                 session.execute(delete(table).where(table.user_id == user_id))
             session.add_all(
                 AIProvider(
@@ -515,6 +535,7 @@ def restore_archive(
                 Note(**(n.model_dump() | {"id": uuid4()}), user_id=user_id) for n in parsed.notes
             )
             session.add_all(Lesson(**item.model_dump(), user_id=user_id) for item in parsed.lessons)
+            session.add_all(NodeReview(**r.model_dump(), user_id=user_id) for r in parsed.reviews)
             session.add_all(
                 AgentSetting(**s.model_dump(), user_id=user_id) for s in parsed.switches
             )
@@ -606,6 +627,7 @@ def restore_archive(
             "agent_providers": len(parsed.assignments),
             "agent_settings": len(parsed.switches),
             "area_agent_settings": len(parsed.area_settings),
+            **({"node_reviews": len(parsed.reviews)} if parsed.reviews else {}),
             **chat_counts,
             **field_counts,
             **bank_counts,

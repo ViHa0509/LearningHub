@@ -23,6 +23,8 @@ export type Route =
   /** The user's own Profile (`#/profile`, `#/profile/security`, `#/profile/preferences`). */
   | { page: 'profile'; section: ProfileSection }
   | { page: 'news' }
+  | { page: 'journal' }
+  | { page: 'review' }
   /** Practice questions of an area (`#/practice/<area slug>`). */
   | { page: 'practice'; area: string }
   /** A mock test (`#/exam/<exam id>`): taking it, or its result. */
@@ -57,6 +59,8 @@ export function parseRoute(hash: string): Route {
     return { page: 'profile', section: parts[1] }
   }
   if (parts[0] === 'news' && parts.length === 1) return { page: 'news' }
+  if (parts[0] === 'journal' && parts.length === 1) return { page: 'journal' }
+  if (parts[0] === 'review' && parts.length === 1) return { page: 'review' }
   if (parts[0] === 'practice' && parts.length === 2) return { page: 'practice', area: parts[1] }
   if (parts[0] === 'exam' && parts.length === 2) return { page: 'exam', id: parts[1] }
   if (parts[0] === 'settings' && parts[1] === 'providers' && parts.length === 3) {
@@ -93,6 +97,10 @@ export function routeHash(route: Route): string {
       return route.section === 'general' ? '#/profile' : `#/profile/${route.section}`
     case 'news':
       return '#/news'
+    case 'journal':
+      return '#/journal'
+    case 'review':
+      return '#/review'
     case 'practice':
       return `#/practice/${route.area}`
     case 'exam':

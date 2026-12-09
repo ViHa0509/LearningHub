@@ -50,7 +50,7 @@ def clean_tables() -> None:
             text(
                 "TRUNCATE notes, lessons, agent_providers, ai_providers, node_resources, "
                 "news_items, agent_settings, area_agent_settings, kh_connections, users, "
-                "github_tokens, shared_usage, "
+                "github_tokens, node_reviews, shared_usage, "
                 "oauth_accounts, sessions, "
                 "auth_tokens, "
                 "app_settings, sync_keys, invitations, oauth_pending, sync_uploads, "

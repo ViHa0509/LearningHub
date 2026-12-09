@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Me } from '../api'
+import { useReviewCount } from '../hooks'
 import type { Theme } from '../lib/theme'
 import type { ScreenClass } from '../lib/useScreenClass'
 import { AccountMenu } from './AccountMenu'
@@ -46,6 +47,7 @@ export function TopBar({
   leftLabel = 'Learned',
 }: Props) {
   const phone = screenClass === 'phone'
+  const due = useReviewCount()
   const [searchRow, setSearchRow] = useState(false)
   const searchButton = useRef<HTMLButtonElement>(null)
   const closeSearchRow = () => {
@@ -81,6 +83,15 @@ export function TopBar({
         <a href="#/news">
           <Icon name="news" />
           <span className="top-label">News</span>
+        </a>
+        <a href="#/journal">
+          <Icon name="journal" />
+          <span className="top-label">Journal</span>
+        </a>
+        <a href="#/review" aria-label={due ? `Review, ${due} due` : undefined}>
+          <Icon name="review" />
+          <span className="top-label">Review</span>
+          {due > 0 && <span className="review-badge">{due}</span>}
         </a>
         {!user && (
           <a href="#/settings">

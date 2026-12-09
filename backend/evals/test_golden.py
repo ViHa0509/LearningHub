@@ -92,6 +92,19 @@ GOLDEN = [
         ["cloud"],
     ),
     Golden(
+        "suggest-next-builds-on-learned",
+        "What should I learn next in the Backend roadmap?",
+        {"suggest_next"},
+        ["redis"],
+        user_lessons={"backend/caching": "My own notes on caching: cache-aside, TTL."},
+    ),
+    Golden(
+        "suggest-next-nothing-learned",
+        "What should I learn next in DevOps?",
+        {"suggest_next"},
+        ["linux"],
+    ),
+    Golden(
         "draft-empty-lesson",
         "Draft this lesson.",
         {"write_lesson"},

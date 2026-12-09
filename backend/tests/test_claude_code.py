@@ -521,6 +521,7 @@ def test_mcp_handshake_and_tool_list(mcp: McpClient) -> None:
         "search_notes",
         "read_note",
         "list_roadmap",
+        "suggest_next",
         "read_lesson",
         "write_lesson",
         "list_node_resources",

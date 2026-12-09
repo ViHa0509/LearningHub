@@ -580,6 +580,52 @@ test.describe('phone only', () => {
     expect((await overflow(page)).html).toBeLessThanOrEqual(0)
   })
 
+  test('Journal on small screens: the newest week is visible in the heatmap box and the page has no sideways scroll', async ({ page }) => {
+    await page.goto('/#/journal')
+    const main = page.getByRole('region', { name: 'Journal' })
+    await expect(main.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible()
+    const cells = main.getByRole('button', { name: /^\d{4}-\d{2}-\d{2}: \d+ activit/ })
+    await expect(cells.first()).toBeAttached()
+    // The newest cell is inside the window: the box starts scrolled to the newest week.
+    await expect.poll(async () => {
+      const b = await cells.last().boundingBox()
+      return b !== null && b.x >= 0 && b.x + b.width <= page.viewportSize()!.width
+    }).toBe(true)
+    expect((await overflow(page)).html).toBeLessThanOrEqual(0)
+    expect((await overflow(page)).body).toBeLessThanOrEqual(0)
+    await shotBoth(page, 'journal')
+    // Under 640 px the Journal link lives in the Account menu and opens the page.
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible()
+    await page.getByRole('button', { name: /^Account menu/ }).tap()
+    await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'Journal' }).tap()
+    await expect(page).toHaveURL(/#\/journal$/)
+    await expect(main.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible()
+  })
+
+  test('Review on a phone: the top bar fits at 360 and 390 px with a due badge, and the Account menu has Review and Journal', async ({ page }) => {
+    await page.route('**/api/review/count', (route) => route.fulfill({ json: { due: 12 } }))
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/')
+      await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible()
+      expect((await overflow(page)).html).toBeLessThanOrEqual(0)
+      const account = page.getByRole('button', { name: /^Account menu/ })
+      const b = await box(account)
+      expect(b.x + b.width).toBeLessThanOrEqual(width)
+    }
+    await page.getByRole('button', { name: /^Account menu/ }).tap()
+    const menu = page.getByRole('menu', { name: 'Account' })
+    await expect(menu.getByRole('menuitem', { name: /^Journal/ })).toBeVisible()
+    const review = menu.getByRole('menuitem', { name: /^Review/ })
+    await expect(review).toBeVisible()
+    await shotBoth(page, 'review-account-menu')
+    await review.tap()
+    await expect(page).toHaveURL(/#\/review$/)
+    expect((await overflow(page)).html).toBeLessThanOrEqual(0)
+    await shotBoth(page, 'review')
+  })
+
   test('Compact top bar: at 360 px every control is inside the viewport on one row', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 })
     await page.goto('/')

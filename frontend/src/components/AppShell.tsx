@@ -36,6 +36,8 @@ import { HomePage } from './HomePage'
 import { ImportDialog } from './ImportDialog'
 import { LearnedList } from './LearnedList'
 import { LessonPage } from './LessonPage'
+import { JournalPage } from './JournalPage'
+import { ReviewPage } from './ReviewPage'
 import { NewsPage } from './NewsPage'
 import { ExamPage } from './ExamPage'
 import { NoteView } from './NoteView'
@@ -250,6 +252,11 @@ function MainApp({ theme, onThemeChange, health, user }: MainProps) {
             ? () => askAgent(`Propose the topics of this area (${route.domain}).`, 'outline')
             : undefined
         }
+        onSuggestNext={
+          agentAvailable
+            ? () => askAgent(`What should I learn next in this roadmap (${route.domain})?`)
+            : undefined
+        }
       />
     )
   } else if (route.page === 'practice') {
@@ -259,6 +266,21 @@ function MainApp({ theme, onThemeChange, health, user }: MainProps) {
   } else if (route.page === 'news') {
     // The chat sees the News page as home: the agent has no news context.
     center = <NewsPage onAskAgent={(text) => askAgent(text, undefined, true)} />
+  } else if (route.page === 'journal') {
+    center = <JournalPage />
+  } else if (route.page === 'review') {
+    center = (
+      <ReviewPage
+        onQuiz={
+          agentAvailable
+            ? (title, nodeId) =>
+                askAgent(
+                  `Quiz me on ${title} (${nodeId}): ask me 3 short questions from my lesson and notes, one at a time.`,
+                )
+            : undefined
+        }
+      />
+    )
   } else if (route.page === 'settings') {
     center = <SettingsPage />
   } else if (route.page === 'sign-in-settings') {

@@ -15,6 +15,9 @@ import type {
   ExtractedFile,
   ImportOutcome,
   Lesson,
+  Journal,
+  ReviewList,
+  ReviewTopic,
   NewsItem,
   NewsRefreshStatus,
   Note,
@@ -444,6 +447,10 @@ export interface FakeState {
   syncPolls: number
   /** Stored news items (synthetic), in any order; the list answers them newest first. */
   news: NewsItem[]
+  /** What GET /api/journal answers. */
+  journal: Journal
+  /** The review topics; POST /api/review/{node} moves one to upcoming, due after its next interval. */
+  review: ReviewList
   /** The configured news sources, in configuration order. */
   newsSources: { id: string; name: string; homepage: string }[]
   newsLastRefreshAt: string | null
@@ -741,6 +748,8 @@ export function installFakeApi(notes: Note[] = [], importResults?: ImportOutcome
     syncOutcome: { links: {} },
     syncPolls: 1,
     news: [],
+    journal: { timezone: 'UTC', days: [], current_streak: 0, longest_streak: 0 },
+    review: { due: [], upcoming: [] },
     newsSources: NEWS_SOURCES,
     newsLastRefreshAt: '2026-11-08T09:00:00Z',
     newsStale: false,
@@ -1588,6 +1597,24 @@ export function installFakeApi(notes: Note[] = [], importResults?: ImportOutcome
           if (newsPollsLeft <= 0) finishNewsRefresh()
         }
         return respond(state.newsJob)
+      }
+      if (url === '/api/journal') return respond(state.journal)
+      if (url === '/api/review') return respond(state.review)
+      if (url === '/api/review/count') return respond({ due: state.review.due.length })
+      if (url.startsWith('/api/review/') && method === 'POST') {
+        const nodeId = url.slice('/api/review/'.length)
+        const topic = state.review.due.find((t) => t.node_id === nodeId)
+        if (!topic) return respond({ detail: 'not a review topic' }, 404)
+        const steps = [1, 3, 7, 21, 60]
+        const step = (body as { result: string }).result === 'forgot' ? 0 : Math.min(topic.step + 1, 4)
+        const done: ReviewTopic = {
+          ...topic,
+          step,
+          last_reviewed_at: new Date().toISOString(),
+          due_at: new Date(Date.now() + steps[step] * 86_400_000).toISOString(),
+        }
+        state.review = { due: state.review.due.filter((t) => t !== topic), upcoming: [done, ...state.review.upcoming] }
+        return respond(done)
       }
       if (url === '/api/news' || url.startsWith('/api/news?')) {
         const params = new URL(url, 'http://fake.test').searchParams

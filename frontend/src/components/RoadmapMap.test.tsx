@@ -3,8 +3,8 @@ import { act, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NODE_WIDTH, layoutRoadmap } from '../lib/layout'
 import { startViewport } from '../lib/startViewport'
-import { backend, installFakeApi, makeNote } from '../test/fakeApi'
-import { renderApp } from '../test/render'
+import { backend, installFakeApi, makeNote, twoProviders } from '../test/fakeApi'
+import { renderApp, renderAppReady } from '../test/render'
 import { resetScreenClass, setScreenClass } from '../test/screenClass'
 
 describe('RoadmapMap', () => {
@@ -74,6 +74,28 @@ describe('RoadmapMap', () => {
       // @ts-expect-error jsdom has no scrollIntoView; restore that state
       delete Element.prototype.scrollIntoView
     }
+  })
+
+  /** Spec: suggest-next - What next? button, No agent. */
+  it('asks the assistant what to learn next from the What next? button', async () => {
+    const state = installFakeApi([])
+    state.providers = twoProviders()
+    let asked = ''
+    state.chat = (body) => {
+      asked = body.messages[body.messages.length - 1].content
+      return { reply: 'Start with caching.' }
+    }
+    const { user } = await renderAppReady('#/roadmap/backend')
+    await user.click(await screen.findByRole('button', { name: 'What next?' }))
+    expect(await screen.findByText('Start with caching.')).toBeInTheDocument()
+    expect(asked).toBe('What should I learn next in this roadmap (backend)?')
+  })
+
+  it('has no What next? button without an agent', async () => {
+    installFakeApi([])
+    await renderAppReady('#/roadmap/backend')
+    await screen.findByTestId('node-backend/caching')
+    expect(screen.queryByRole('button', { name: 'What next?' })).not.toBeInTheDocument()
   })
 
   it('switches domain', async () => {

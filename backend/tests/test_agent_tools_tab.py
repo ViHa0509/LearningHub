@@ -20,6 +20,7 @@ ASSISTANT_TOOLS = [
     "search_notes",
     "read_note",
     "list_roadmap",
+    "suggest_next",
     "read_lesson",
     "write_lesson",
     "list_node_resources",
@@ -31,8 +32,8 @@ ASSISTANT_TOOLS = [
     "roadmapsh_topic",
     "read_news",
 ]
-WRITER_TOOLS = ASSISTANT_TOOLS[:7]
-TUTOR_TOOLS = ["search_notes", "read_note", "list_roadmap", "read_lesson"]
+WRITER_TOOLS = ASSISTANT_TOOLS[:8]
+TUTOR_TOOLS = ["search_notes", "read_note", "list_roadmap", "suggest_next", "read_lesson"]
 
 
 def put(client: TestClient, agent: str, attached: list[str]) -> Any:

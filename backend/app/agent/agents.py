@@ -42,7 +42,9 @@ AGENTS: dict[str, AgentDef] = {
                 "practise, or for an interactive or creative lesson, call show_interactive with "
                 "the kind and the topic of the page or of the message. After it succeeds, reply "
                 "with one or two sentences that introduce it, and never repeat the questions or "
-                "answers in text."
+                "answers in text. When the user asks what to learn next, call suggest_next for "
+                "the domain and answer with its list and reasons; never invent topics outside "
+                "the roadmap."
             ),
         ),
         AgentDef(

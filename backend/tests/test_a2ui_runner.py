@@ -148,7 +148,14 @@ def test_quiz_is_made_stored_and_returned_without_answers(client: TestClient, db
     assert create["surfaceId"] == f"a2ui-{row.id}"
     # The agent was offered only the read tools and the quiz tool.
     offered = {spec.name for spec in model.fake.calls[0]["tools"]}
-    assert offered == {"search_notes", "read_note", "read_lesson", "list_roadmap", "make_quiz"}
+    assert offered == {
+        "search_notes",
+        "read_note",
+        "read_lesson",
+        "list_roadmap",
+        "suggest_next",
+        "make_quiz",
+    }
 
 
 # Scenario: Area with a bank

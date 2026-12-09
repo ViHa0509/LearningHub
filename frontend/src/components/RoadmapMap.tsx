@@ -69,6 +69,8 @@ interface Props {
   onProposalTaken?: () => void
   /** Asks the outline agent for topics; absent when no provider is configured. */
   onDraft?: () => void
+  /** Asks the assistant what to learn next; absent when no provider is configured. */
+  onSuggestNext?: () => void
 }
 
 export function RoadmapMap({
@@ -80,6 +82,7 @@ export function RoadmapMap({
   proposal,
   onProposalTaken,
   onDraft,
+  onSuggestNext,
 }: Props) {
   const roadmap = useQuery({ queryKey: queryKeys.roadmap(domainId), queryFn: () => api.roadmap(domainId) })
   const counts = useQuery({ queryKey: queryKeys.counts(domainId), queryFn: () => api.counts(domainId) })
@@ -188,14 +191,20 @@ export function RoadmapMap({
       {domain && domain.field_id !== null && !editable && (
         <p className="muted area-note">Shared with you. Read only: you can still link notes and write lessons on its topics.</p>
       )}
-      {editable && domain && (
+      {((editable && domain) || onSuggestNext) && (
         <div className="area-toolbar">
-          {!editing && !empty && (
+          {onSuggestNext && (
+            <button type="button" onClick={onSuggestNext}>
+              What next?
+            </button>
+          )}
+          {editable && !editing && !empty && (
             // Disabled until the map has loaded: an editor opened empty would save an empty list.
             <button type="button" disabled={!roadmap.data} onClick={() => setEditing({ initial: saved, key: Date.now() })}>
               Edit topics
             </button>
           )}
+          {editable && (
           <div className="field-actions">
             <button
               type="button"
@@ -221,6 +230,7 @@ export function RoadmapMap({
               </ActionMenu>
             )}
           </div>
+          )}
         </div>
       )}
       {hasBanks && (

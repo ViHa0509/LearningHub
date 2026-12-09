@@ -22,7 +22,7 @@ from tests.conftest import user_id_of
 
 SECRET = "SECRET-EXPLANATION"
 NEW_TOOLS = {"show_interactive", "make_quiz", "make_lesson"}
-READ_TOOLS = ["search_notes", "read_note", "list_roadmap", "read_lesson"]
+READ_TOOLS = ["search_notes", "read_note", "list_roadmap", "suggest_next", "read_lesson"]
 SURFACE = {"id": "s-1", "kind": "quiz", "title": "Docker", "messages": [{"version": "v0.9"}]}
 
 

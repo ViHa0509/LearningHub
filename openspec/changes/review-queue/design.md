@@ -1,0 +1,13 @@
+# Design
+
+1. **Table** `node_reviews`: `user_id` (user_fk, PK part), `node_id` text (PK part, `domain/node`), `step` int not null default 0, `due_at` timestamptz not null, `last_reviewed_at` timestamptz null. Migration `0030_node_reviews.py` creates it and ends with RLS like the others (`alembic/env.py` lock-down). Never edit older migrations.
+2. **Topics**: the user's nodes that exist in a roadmap and have a lesson or a non-archived linked note. First learned = earliest of the lesson's `updated_at` and the notes' `created_at`. A topic with no row is due at first learned + 1 day (step 0). Nodes no longer in any roadmap are skipped.
+3. **Intervals** `INTERVALS_DAYS = (1, 3, 7, 21, 60)`. Remembered: `step = min(step + 1, 4)`, `due_at = now + INTERVALS_DAYS[step]` days. Forgot: `step = 0`, `due_at = now + 1 day`. Both set `last_reviewed_at = now` and upsert the row. Pure function `next_review(step, result, now)` with unit tests.
+4. **API** (session required, every query by current user):
+   - `GET /api/review` -> `{ "due": [Topic], "upcoming": [Topic] }`, Topic = `{node_id, title, domain_title, due_at, step, last_reviewed_at, note_count, has_lesson}`. `due` = due_at <= now, oldest first; `upcoming` = next 20 by due_at.
+   - `GET /api/review/count` -> `{ "due": n }` for the badge.
+   - `POST /api/review/{domain}/{node}` body `{ "result": "remembered" | "forgot" }` (needs `X-LearningHub: 1`) -> the updated Topic; 404 when the node is not a topic of this user; 422 for another result.
+5. **Page** `#/review` (`ReviewPage.tsx`): heading "Review", a "Due now (N)" `session-list` with one `session-row` per topic: title, domain, "Last reviewed <date>" or "Never reviewed", and actions **Open lesson** (link `#/lesson/<domain>/<node>`), **Quiz me** (only when the agent is available: `askAgent("Quiz me on <title> (<node_id>): ask me 3 short questions from my lesson and notes, one at a time.")`), **Remembered**, **Forgot**. After a mark, the row leaves the list and a short status says "Next review in N days". An "Upcoming" list shows the next topics with their date. Empty due list: "Nothing to review today."
+6. **Top bar**: "Review" link next to "Journal", same pattern, including the phone rule (under 640 px it moves into the Account menu as an `account-nav` item, the badge count shown there too); a small count badge when due > 0 (`aria-label` "Review, N due"), refreshed on page load and after a mark.
+7. **Journal**: kind `review`, items from `node_reviews.last_reviewed_at` (only the latest review per topic is kept, like lessons), title "Reviewed <node title>", href `#/lesson/<domain>/<node>`.
+8. **Backup/restore**: `node_reviews` rows go into the user's backup and come back on restore, like lessons.

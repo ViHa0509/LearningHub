@@ -13,6 +13,7 @@ NAMES = [
     "search_notes",
     "read_note",
     "list_roadmap",
+    "suggest_next",
     "read_lesson",
     "write_lesson",
     "list_node_resources",
@@ -44,9 +45,11 @@ def test_tools_list_names_the_fourteen_tools_and_who_has_them(client: TestClient
     tools = response.json()
     assert [t["name"] for t in tools] == NAMES
     agents = {t["name"]: t["agents"] for t in tools}
-    for name in NAMES[:7]:
+    for name in NAMES[:8]:
         tutor = (
-            ["a2ui"] if name in ("search_notes", "read_note", "list_roadmap", "read_lesson") else []
+            ["a2ui"]
+            if name in ("search_notes", "read_note", "list_roadmap", "suggest_next", "read_lesson")
+            else []
         )
         assert agents[name] == ["assistant", "lesson-writer", "outline", *tutor]
     assert agents["save_learned_note"] == ["assistant"]

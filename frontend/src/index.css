@@ -1054,6 +1054,8 @@ a.auth-provider:hover { border-color: var(--accent); color: var(--accent); }
 }
 .account-popover [role='menuitem']:hover { background: var(--surface-2); }
 .account-popover .account-verify[role='menuitem'] { color: var(--warn); }
+/* Phone only: the top bar drops its Journal link under 640 px; the menu item stands in (display:none keeps it out of the accessibility tree). */
+@media (min-width: 640px) { .account-popover .account-nav[role='menuitem'] { display: none; } }
 .bell { position: relative; }
 .bell-button { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; border-radius: 999px; }
 .bell-badge {
@@ -1138,6 +1140,7 @@ a.auth-provider:hover { border-color: var(--accent); color: var(--accent); }
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
   .top-bar .top-actions { gap: 4px; }
+  .top-bar .top-actions a[href='#/journal'], .top-bar .top-actions a[href='#/review'] { display: none; }
   .top-bar .top-actions a { justify-content: center; min-width: 40px; min-height: 40px; padding: 0; }
   .top-bar .top-icon-button {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -1356,3 +1359,23 @@ a.auth-provider:hover { border-color: var(--accent); color: var(--accent); }
 @media (pointer: coarse) and (max-width: 1099.98px) {
   .agent-tool-list button, .agent-tool-add button, .agent-tool-add select { min-height: 40px; }
 }
+
+/* Review: the due count next to the link; the page's row actions wrap on narrow screens. */
+.review-badge {
+  display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
+.review-page .session-row { flex-wrap: wrap; gap: 8px; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Journal page: the heatmap scrolls inside its own box, never the page. */
+.journal-heatmap { overflow-x: auto; margin: 16px 0; padding-bottom: 8px; }
+.journal-grid { display: flex; gap: 3px; width: max-content; }
+.journal-week { display: grid; grid-template-rows: repeat(7, 12px); gap: 3px; }
+.journal-cell { width: 12px; height: 12px; padding: 0; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); }
+.journal-blank { border-color: transparent; background: none; }
+button.journal-cell { cursor: pointer; }
+.journal-cell[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }
+.journal-cell.level-1 { background: color-mix(in srgb, var(--accent) 45%, var(--surface-2)); border-color: var(--accent); }
+.journal-cell.level-2 { background: color-mix(in srgb, var(--accent) 62%, var(--surface-2)); border-color: transparent; }
+.journal-cell.level-3 { background: color-mix(in srgb, var(--accent) 80%, var(--surface-2)); border-color: transparent; }
+.journal-cell.level-4 { background: var(--accent); border-color: transparent; }

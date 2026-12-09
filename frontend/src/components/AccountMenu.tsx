@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type Me } from '../api'
 import { authErrorMessage, displayName, initials, useLogout } from '../lib/auth'
+import { useReviewCount } from '../hooks'
 import { Icon } from './Icon'
 
 export function Avatar({ user }: { user: Me }) {
@@ -31,6 +32,7 @@ export function AccountMenu({ user }: { user: Me }) {
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null)
   const [sending, setSending] = useState(false)
   const logout = useLogout()
+  const due = useReviewCount()
   const box = useRef<HTMLDivElement>(null)
   const name = displayName(user)
 
@@ -91,6 +93,19 @@ export function AccountMenu({ user }: { user: Me }) {
             <a role="menuitem" href="#/settings" onClick={() => setOpen(false)}>
               <Icon name="settings" />
               Settings
+            </a>
+            <a role="menuitem" className="account-nav" href="#/journal" onClick={() => setOpen(false)}>
+              Journal
+            </a>
+            <a
+              role="menuitem"
+              className="account-nav"
+              href="#/review"
+              aria-label={due ? `Review, ${due} due` : undefined}
+              onClick={() => setOpen(false)}
+            >
+              Review
+              {due > 0 && <span className="review-badge">{due}</span>}
             </a>
             <button type="button" role="menuitem" onClick={() => void logout()}>
               Log out

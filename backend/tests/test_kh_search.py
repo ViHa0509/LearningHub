@@ -273,10 +273,11 @@ def test_a_sign_in_that_ended_elsewhere_tells_the_user_to_connect_again(kit: Kit
 def test_tools_list_with_the_connector_holds_kh_search(kit: Kit) -> None:
     tools = kit.client.get("/api/agents/tools").json()
     names = [t["name"] for t in tools]
-    assert names[:8] == [
+    assert names[:9] == [
         "search_notes",
         "read_note",
         "list_roadmap",
+        "suggest_next",
         "read_lesson",
         "write_lesson",
         "list_node_resources",
